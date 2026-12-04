@@ -33,8 +33,8 @@ const PEOPLE = [
     id: "tokyo",
     label: "東工大",
     school: "東京科学大学 大岡山",
-    term: "2026年度 3Q",
-    ko: { label: "도쿄공대", school: "도쿄과학대학 오오카야마", term: "2026학년도 3Q" },
+    term: "2026年度 4Q",
+    ko: { label: "도쿄공대", school: "도쿄과학대학 오오카야마", term: "2026학년도 4Q" },
     periods: [
       { no: 1, start: "8:50", end: "10:30" },
       { no: 2, start: "10:45", end: "12:25" },
@@ -43,11 +43,12 @@ const PEOPLE = [
       { no: 5, start: "17:15", end: "18:55" },
     ],
     classes: [
-      { day: 0, from: 1, to: 1, code: "MEC.L331", name: "生体工学基礎", teacher: "八木 透, 柳田 保子, 古川 克子", room: "I3-201A", building: "石川台3号館", ko: { name: "생체공학 기초" } },
+      { day: 0, from: 2, to: 2, code: "LAH.C301", name: "教養卒論 20", room: "WL2-201", building: "西講義棟2", ko: { name: "교양 졸업논문 20" } },
+      { day: 1, from: 1, to: 2, code: "MEC.M333", name: "宇宙開発工学", room: "I3-107", building: "石川台3号館", ko: { name: "우주개발공학" } },
       { day: 1, from: 3, to: 4, code: "MEC.Q324", name: "メカトロデザイン PJ", teacher: "各 教員", room: "I3-201A", building: "石川台3号館", ko: { name: "메카트로 디자인 PJ", teacher: "각 교원" } },
-      { day: 2, from: 1, to: 1, code: "LAL.K353", name: "韓国語3", teacher: "※承 賢珠", room: "M-B43", building: "本館B1F", ko: { name: "한국어 3" } },
-      { day: 3, from: 1, to: 1, code: "MEC.L311", name: "人間中心情報学", teacher: "西田 佳史, 藤原 武男, ※北村 光司", room: "I1-256", building: "石川台1号館", ko: { name: "인간 중심 정보학" } },
-      { day: 3, from: 3, to: 3, code: "MEC.N331", name: "自動車・モビリティ技術", teacher: "伏信 一慶, 小竹 元基, ※萩本 隆寛 他", room: "I1-256", building: "石川台1号館", ko: { name: "자동차·모빌리티 기술" } },
+      { day: 2, from: 1, to: 1, code: "LAL.K354", name: "韓国語4", room: "M-B43", building: "本館B1F", ko: { name: "한국어 4" } },
+      { day: 4, from: 1, to: 1, code: "MEC.L312", name: "ソフトマテリアル工学", room: "I3-107", building: "石川台3号館", ko: { name: "소프트 머티리얼 공학" } },
+      { day: 4, from: 2, to: 2, code: "MEC.L332", name: "機器の設計と脳科学", room: "I3-203", building: "石川台3号館", ko: { name: "기기 설계와 뇌과학" } },
       { day: 4, from: 3, to: 4, code: "MEC.Q324", name: "メカトロデザイン PJ", teacher: "各 教員", room: "I3-201A", building: "石川台3号館", ko: { name: "메카트로 디자인 PJ", teacher: "각 교원" } },
     ],
   }
