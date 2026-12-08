@@ -1,0 +1,139 @@
+/* 電車のページ。色などの変数は style.css のものを使う */
+html:lang(ko) body {
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Hiragino Sans", sans-serif;
+  word-break: keep-all; /* 韓国語は分かち書きのスペースでだけ改行する */
+}
+
+.dirs { margin-top: 4px; }
+.dirs button { flex: 1; padding: 9px 0; font-size: 15px; }
+
+.route { margin: 10px 2px 12px; color: var(--sub); font-size: 13px; }
+
+/* 次に乗る電車 */
+.hero {
+  padding: 16px 18px 18px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.hero:empty { display: none; }
+.hero .over { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--sub); }
+.hero-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 600;
+}
+.leave-by { font-weight: 500; }
+.count {
+  margin: 2px 0 8px;
+  font-size: 64px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+}
+.target { display: flex; align-items: center; column-gap: 8px; row-gap: 2px; flex-wrap: wrap; font-size: 16px; }
+.target .t { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.target .arrow { color: var(--sub); margin-right: 8px; }
+.hero-sub { margin-top: 6px; color: var(--sub); font-size: 13px; }
+
+/* 種別 */
+.type {
+  --tc: var(--sub);
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--tc);
+  color: var(--tc);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.type.semi { --tc: #1f9d61; }
+.type.exp { --tc: #e07b14; }
+.type.ltd { --tc: #d9483b; }
+
+/* 駅まで歩く時間 */
+.walk {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 10px 0 0;
+  padding: 8px 8px 8px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 14px;
+}
+.walk-to { color: var(--sub); min-width: 0; }
+.stepper { display: flex; align-items: center; gap: 4px; flex: none; }
+.stepper button {
+  appearance: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--cell);
+  color: var(--text);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.stepper button:disabled { opacity: .35; cursor: default; }
+.walk-val { min-width: 76px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* このあとの電車 */
+/* 行ごとの列を subgrid でそろえる（種別の列はそのとき並んでいる中でいちばん長いものに合わせる） */
+.trains { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: auto auto 1fr auto; gap: 6px 0; }
+.trains li {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 46px 66px 1fr auto; /* subgrid が使えないブラウザ向け */
+  grid-template-columns: subgrid;
+  align-items: center;
+  column-gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.trains li.best { box-shadow: 0 0 0 1.5px var(--accent) inset; background: var(--accent-soft); }
+.trains .type { justify-self: start; }
+.trains .dep { font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
+.trains .mid { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; font-size: 13.5px; }
+.trains .arr { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.trains .dest { color: var(--sub); font-size: 12px; }
+.trains .left { color: var(--sub); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 0 5px;
+  border-radius: 4px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.foot { margin-top: 24px; color: var(--sub); font-size: 12.5px; }
+.foot p { margin: 0 0 6px; }
+.foot a { color: var(--accent); }
+.lang {
+  appearance: none;
+  margin-top: 6px;
+  padding: 3px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sub);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}

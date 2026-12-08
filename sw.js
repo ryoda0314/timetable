@@ -1,6 +1,10 @@
 // データを更新したら VERSION を上げる
-const VERSION = "v12";
-const FILES = ["./", "index.html", "style.css", "app.js", "data.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
+const VERSION = "v13";
+const FILES = [
+  "./", "index.html", "style.css", "app.js", "data.js",
+  "train.html", "train.css", "train.js", "train-data.js",
+  "manifest.webmanifest", "icon-192.png", "icon-512.png",
+];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

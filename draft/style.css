@@ -94,6 +94,18 @@ h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: .02em; }
   cursor: pointer;
 }
 
+.top-right { display: flex; align-items: center; gap: 8px; }
+.nav-link {
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
 .tabs { display: flex; padding: 3px; border-radius: 10px; background: var(--panel); }
 .tabs button {
   appearance: none;

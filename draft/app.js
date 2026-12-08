@@ -21,6 +21,7 @@ const TEXT = {
     slot: (day, range) => `${day}${range}`,
     list: "履修科目",
     other: "한국어",
+    train: "電車",
   },
   ko: {
     title: "시간표",
@@ -39,6 +40,7 @@ const TEXT = {
     slot: (day, range) => `${day} ${range}`,
     list: "수강 과목",
     other: "日本語",
+    train: "전철",
   },
 };
 
@@ -161,6 +163,7 @@ function renderStatic() {
   document.getElementById("list-title").textContent = T().list;
   document.getElementById("grid").setAttribute("aria-label", T().title);
   document.getElementById("lang").textContent = T().other;
+  document.getElementById("train-link").textContent = T().train;
 }
 
 function renderTabs(activeId) {
