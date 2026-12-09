@@ -16,23 +16,29 @@
 </head>
 <body>
   <header class="top">
-    <h1>時間割</h1>
+    <h1 id="title">時間割</h1>
     <div class="top-right">
       <nav class="tabs" role="tablist" id="tabs"></nav>
-      <a class="nav-link" href="train.html">電車</a>
+      <a class="nav-link" id="train-link" href="train.html">電車</a>
     </div>
   </header>
 
   <main>
     <section class="now" id="now" aria-live="polite"></section>
-    <p class="meta" id="meta"></p>
+    <div class="meta-row">
+      <p class="meta" id="meta"></p>
+      <button class="lang" id="lang" type="button">한국어</button>
+    </div>
     <section class="grid" id="grid" aria-label="時間割表"></section>
 
-    <h2>履修科目</h2>
+    <h2 id="list-title">履修科目</h2>
     <ul class="list" id="list"></ul>
+
+    <p class="source" id="source"></p>
   </main>
 
   <script src="data.js"></script>
+  <script src="weather.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

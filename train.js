@@ -1,12 +1,13 @@
-// 石橋阪大前 <-> 大阪梅田 の次の電車までをカウントダウンする。時刻表は train-data.js
-const LANG_KEY = "timetable.lang";
+// 石橋阪大前 <-> 大阪梅田 の次の電車までをカウントダウンする。時刻表は train-data.js、共通の処理は rail.js
 const WALK_KEY = "timetable.walk";
-const DAY_START = 4 * 60;  // 午前4時より前は前の日のダイヤとして扱う
+const RIDE_KEY = "timetable.osaka.ride"; // 「これに乗る」で選んだ電車
 const SWITCH_AT = 22 * 60; // 22時から翌朝4時までは「石橋へ」、それ以外は「梅田へ」を最初に出す
 const RESET_AFTER = 30 * 60 * 1000; // 手で向きを選んでも、これより長く閉じていたら時間帯の自動に戻す
 const DEFAULT_WALK = 10;
 const MAX_WALK = 60;
 const LIST_SIZE = 6;
+const SOON = 2 * 60 * 1000;     // 残りがこれ以下になったら数字を赤く点滅させる
+const RIDE_KEEP = 60 * 1000;    // 選んだ電車は、発車してからこれだけたったら消す
 
 const STATION = {
   ishibashi: { ja: "石橋阪大前", ko: "이시바시 한다이마에" },
@@ -27,6 +28,7 @@ const TEXT = {
   ja: {
     title: "電車",
     back: "時間割",
+    cities: { osaka: "大阪", tokyo: "東京" },
     dirs: { up: "梅田へ", down: "石橋へ" },
     weekday: "平日ダイヤ",
     holiday: "土休日ダイヤ",
@@ -48,6 +50,14 @@ const TEXT = {
     first: "始発",
     over: "今日の電車は終わりました",
     left: (h, m) => (h ? `あと${h}時間${m}分` : m ? `あと${m}分` : "すぐ"),
+    rideBtn: "これに乗る",
+    rideOpen: "乗る電車の画面を開く",
+    rideShort: "乗る",
+    rideLabel: "乗る電車",
+    toTable: "時刻表",
+    unride: "この電車をやめる",
+    departing: "発車時刻です",
+    tomorrow: "明日",
     note: "時刻表どおりの時刻です。遅れは反映されません。",
     railinfo: "阪急の運行状況を見る",
     source: (y, m, d) => `阪急電鉄の時刻表より（${y}年${m}月${d}日 時点）`,
@@ -56,6 +66,7 @@ const TEXT = {
   ko: {
     title: "전철",
     back: "시간표",
+    cities: { osaka: "오사카", tokyo: "도쿄" },
     dirs: { up: "우메다행", down: "이시바시행" },
     weekday: "평일 시간표",
     holiday: "주말·공휴일 시간표",
@@ -77,6 +88,14 @@ const TEXT = {
     first: "첫차",
     over: "오늘 전철은 끝났어요",
     left: (h, m) => (h ? `${h}시간 ${m}분 후` : m ? `${m}분 후` : "곧"),
+    rideBtn: "이 전철 타기",
+    rideOpen: "탈 전철 화면 열기",
+    rideShort: "타기",
+    rideLabel: "탈 전철",
+    toTable: "시간표",
+    unride: "이 전철 취소",
+    departing: "발차 시각이에요",
+    tomorrow: "내일",
     note: "시간표 기준 시각이에요. 지연은 반영되지 않아요.",
     railinfo: "한큐 운행 정보 보기",
     source: (y, m, d) => `한큐전철 시간표 기준 (${y}.${m}.${d})`,
@@ -84,99 +103,20 @@ const TEXT = {
   },
 };
 
-// URL の ?lang=ko → 時間割で選んだ言語 → 端末の言語 の順で決める
-function loadLang() {
-  const q = new URLSearchParams(location.search).get("lang");
-  if (q in TEXT) return q;
-  try {
-    const saved = localStorage.getItem(LANG_KEY);
-    if (saved in TEXT) return saved;
-  } catch (e) {}
-  return (navigator.language || "").toLowerCase().startsWith("ko") ? "ko" : "ja";
-}
-
-let lang = loadLang();
+let lang = loadLang(TEXT);
 const T = () => TEXT[lang];
 const station = (id) => STATION[id][lang];
 const typeName = (t) => (lang === "ko" && TYPE_KO[t]) || t;
 const destName = (d) => (lang === "ko" && DEST_KO[d]) || d;
 
-function esc(s) {
-  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-}
-
-// 確認用: URL に ?t=2026-12-08T23:50 を付けるとその時刻から時計が進む
-const openedAt = Date.now();
-const fixedStart = (() => {
-  const t = new URLSearchParams(location.search).get("t");
-  const d = t ? new Date(t) : null;
-  return d && !isNaN(d) ? d.getTime() : null;
-})();
-function now() {
-  return new Date(fixedStart === null ? Date.now() : fixedStart + (Date.now() - openedAt));
-}
-
 function toMin(hm) {
   const [h, m] = hm.split(":").map(Number);
   return h * 60 + m;
 }
-const pad = (n) => String(n).padStart(2, "0");
 // データの "24:12" は画面では "0:12"
 function clockText(hm) {
   const m = toMin(hm) % (24 * 60);
   return `${Math.floor(m / 60)}:${pad(m % 60)}`;
-}
-function dateText(d) {
-  return `${d.getHours()}:${pad(d.getMinutes())}`;
-}
-
-// ---- 祝日（内閣府の決まりを計算で出す。春分・秋分は 2099 年まで使える近似式） ----
-const holidayCache = new Map();
-function holidaysOf(y) {
-  if (holidayCache.has(y)) return holidayCache.get(y);
-  const key = (m, d) => `${m}-${d}`;
-  const nthMonday = (m, n) => 1 + ((8 - new Date(y, m - 1, 1).getDay()) % 7) + (n - 1) * 7;
-  const t = y - 1980, leap = Math.floor(t / 4);
-  const base = new Set([
-    key(1, 1), key(2, 11), key(2, 23), key(4, 29), key(5, 3), key(5, 4), key(5, 5),
-    key(8, 11), key(11, 3), key(11, 23),
-    key(1, nthMonday(1, 2)), key(7, nthMonday(7, 3)), key(9, nthMonday(9, 3)), key(10, nthMonday(10, 2)),
-    key(3, Math.floor(20.8431 + 0.242194 * t - leap)),
-    key(9, Math.floor(23.2488 + 0.242194 * t - leap)),
-  ]);
-  const has = (set, d) => set.has(key(d.getMonth() + 1, d.getDate()));
-  const all = new Set(base);
-  for (let d = new Date(y, 0, 2); d.getFullYear() === y; d.setDate(d.getDate() + 1)) {
-    const prev = new Date(y, d.getMonth(), d.getDate() - 1);
-    const next = new Date(y, d.getMonth(), d.getDate() + 1);
-    // 祝日にはさまれた日は休み（国民の休日）
-    if (!has(base, d) && d.getDay() !== 0 && has(base, prev) && has(base, next)) all.add(key(d.getMonth() + 1, d.getDate()));
-  }
-  for (let d = new Date(y, 0, 1); d.getFullYear() === y; d.setDate(d.getDate() + 1)) {
-    // 日曜の祝日のあと、最初の祝日でない日が振替休日
-    if (d.getDay() === 0 && has(base, d)) {
-      const s = new Date(d);
-      do s.setDate(s.getDate() + 1); while (has(all, s));
-      all.add(key(s.getMonth() + 1, s.getDate()));
-    }
-  }
-  holidayCache.set(y, all);
-  return all;
-}
-
-// 土日・祝日と年末年始（12/30〜1/3）は土休日ダイヤ
-function dayKind(d) {
-  const w = d.getDay(), m = d.getMonth() + 1, day = d.getDate();
-  if (w === 0 || w === 6) return "holiday";
-  if ((m === 12 && day >= 30) || (m === 1 && day <= 3)) return "holiday";
-  return holidaysOf(d.getFullYear()).has(`${m}-${day}`) ? "holiday" : "weekday";
-}
-
-// ダイヤ上の「その日」の0時。午前4時より前なら前の日
-function serviceDay(d) {
-  const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  if (d.getHours() * 60 + d.getMinutes() < DAY_START) day.setDate(day.getDate() - 1);
-  return day;
 }
 
 function autoDir(d) {
@@ -197,6 +137,38 @@ function saveWalk() {
   try { localStorage.setItem(WALK_KEY, JSON.stringify(walk)); } catch (e) {}
 }
 
+// ---- 「これに乗る」で選んだ電車。画面を閉じても残り、発車1分後に消える ----
+function loadRide() {
+  try {
+    const r = JSON.parse(localStorage.getItem(RIDE_KEY) || "null");
+    if (r && r.dir in ROUTE && Number.isFinite(r.depAt)) return r;
+  } catch (e) {}
+  return null;
+}
+function saveRide() {
+  try {
+    if (ride) localStorage.setItem(RIDE_KEY, JSON.stringify(ride));
+    else localStorage.removeItem(RIDE_KEY);
+  } catch (e) {}
+}
+function liveRide(t) {
+  if (ride && t > ride.depAt + RIDE_KEEP) {
+    ride = null;
+    saveRide();
+  }
+  return ride;
+}
+const isRide = (dir, x) => !!ride && ride.dir === dir && ride.depAt === x.depAt;
+
+// 乗る電車の残り時間。家を出るまでは「出発まで」、出る時刻を過ぎたら「発車まで」
+function rideCount(r, t) {
+  const leaveAt = r.depAt - walk[r.dir] * 60 * 1000;
+  if (walk[r.dir] && t < leaveAt) {
+    return { head: T().leave, ms: leaveAt - t, sub: T().leaveBy(dateText(new Date(leaveAt))) };
+  }
+  return { head: T().depart, ms: r.depAt - t, sub: "" };
+}
+
 // 今から出て間に合う電車を、今日と明日のダイヤから順に並べる
 function upcoming(dir, date, walkMin) {
   const base = serviceDay(date);
@@ -210,7 +182,7 @@ function upcoming(dir, date, walkMin) {
       const leaveAt = depAt - walkMin * 60 * 1000;
       if (leaveAt <= date.getTime()) return;
       out.push({
-        dep, arr, type, dest, kind, depAt, leaveAt,
+        dep, arr, type, dest, kind, depAt, leaveAt, day: day.getTime(),
         arrAt: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, toMin(arr)).getTime(),
         tomorrow: k > 0, first: i === 0, last: i === list.length - 1,
       });
@@ -233,12 +205,6 @@ function bestOf(list) {
     if (x.arrAt < b.arrAt || (x.arrAt === b.arrAt && x.depAt > b.depAt)) best = i;
   });
   return best;
-}
-
-function countText(ms) {
-  const sec = Math.max(0, Math.floor(ms / 1000));
-  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
-  return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
 }
 
 function leftText(ms) {
@@ -265,6 +231,7 @@ function renderStatic() {
   document.title = T().title;
   document.getElementById("title").textContent = T().title;
   document.getElementById("back").textContent = T().back;
+  for (const a of document.querySelectorAll("#city a")) a.textContent = T().cities[a.dataset.city];
   document.getElementById("list-title").textContent = T().list;
   document.getElementById("note").textContent = T().note;
   document.getElementById("railinfo").textContent = T().railinfo;
@@ -289,12 +256,97 @@ function renderWalk(dir) {
     + `</span>`;
 }
 
+// 1秒ごとに呼ぶ。並びが変わったときだけ組み直し、ふだんは残り時間の数字だけ書き換える
+// （毎秒組み直すと、押した瞬間にボタンが入れ替わって押せないことがある）
+let drawnSig = "";
+let drawnList = [];
+let drawnDir = null;
+
 function renderTimes(dir) {
   const date = now();
+  const t = date.getTime();
   const list = upcoming(dir, date, walk[dir]);
+  const bi = list.length ? bestOf(list) : -1;
+  const r = liveRide(t);
+  const sig = [lang, dir, walk[dir], serviceDay(date).getTime(), bi,
+    list.slice(0, LIST_SIZE).map((x) => x.depAt).join(","),
+    r ? `${r.dir}:${r.depAt}:${r.open}` : ""].join("/");
+  if (sig !== drawnSig) {
+    drawnSig = sig;
+    drawTimes(dir, list, bi);
+    drawRide(r, date);
+  }
+  tickTimes(list, bi, r, t);
+}
+
+function tickTimes(list, bi, r, t) {
+  const count = document.getElementById("count");
+  if (count && list.length) {
+    const ms = list[bi].leaveAt - t;
+    count.textContent = countText(ms);
+    count.classList.toggle("soon", ms <= SOON);
+  }
+  document.querySelectorAll("#trains .left").forEach((el, i) => {
+    el.textContent = leftText(list[i].leaveAt - t);
+  });
+  if (!r) return;
+  const c = rideCount(r, t);
+  const text = c.ms > 0 ? countText(c.ms) : T().departing;
+  if (r.open) {
+    document.getElementById("ride-head").textContent = c.ms > 0 ? c.head : "";
+    document.getElementById("ride-sub").textContent = c.sub;
+    const el = document.getElementById("ride-count");
+    el.textContent = text;
+    el.classList.toggle("soon", c.ms > 0 && c.ms <= SOON);
+    el.classList.toggle("done", c.ms <= 0);
+  } else {
+    const el = document.getElementById("rb-left");
+    el.textContent = c.ms > 0 ? `${c.head} ${text}` : text;
+    el.classList.toggle("soon", c.ms <= SOON);
+  }
+}
+
+const CHEVRON_ICON = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg>`;
+
+// 乗る電車の画面と、閉じているときに上に出す帯
+function drawRide(r, date) {
+  const view = document.getElementById("ride");
+  const bar = document.getElementById("ride-bar");
+  const open = !!(r && r.open);
+  view.hidden = !open;
+  bar.hidden = !r || open;
+  document.body.classList.toggle("ride-open", open);
+  if (!r) {
+    view.innerHTML = bar.innerHTML = "";
+    return;
+  }
+  const to = station(ROUTE[r.dir].to);
+  const day = r.day > serviceDay(date).getTime() ? `${T().tomorrow} ` : "";
+  const dep = esc(day + T().dep(clockText(r.dep)));
+  const notes = [r.dir === "down" && T().bound(destName(r.dest)), r.last && T().last].filter(Boolean);
+  bar.innerHTML = `<span class="rb-label">${esc(T().rideLabel)}</span>`
+    + `<span class="rb-train">${typeTag(r.type)}<b>${dep}</b></span>`
+    + `<span class="rb-left" id="rb-left"></span>${CHEVRON_ICON}`;
+  view.innerHTML = `<div class="ride-top"><span class="ride-label" id="ride-label">${esc(T().rideLabel)}</span>`
+    + `<button class="nav-link" type="button" data-close>${esc(T().toTable)}</button></div>`
+    + `<div class="ride-main">`
+    + `<p class="ride-route">${esc(station(ROUTE[r.dir].from))}<span class="arrow">→</span>${esc(to)}</p>`
+    + `<p class="ride-dep">${dep}</p>`
+    + `<p class="ride-train">${typeTag(r.type)}${notes.map((s) => `<span>${esc(s)}</span>`).join("")}</p>`
+    + `<p class="ride-head" id="ride-head"></p>`
+    + `<div class="ride-count" id="ride-count"></div>`
+    + `<p class="ride-sub" id="ride-sub"></p>`
+    + `<p class="ride-arr"><span class="arrow">→</span>${esc(T().arr(clockText(r.arr), to))}</p>`
+    + `</div>`
+    + `<button class="ride-cancel" type="button" data-unride>${esc(T().unride)}</button>`;
+}
+
+function drawTimes(dir, list, bi) {
   const to = station(ROUTE[dir].to);
   const hero = document.getElementById("hero");
   const route = document.getElementById("route");
+  drawnDir = dir;
+  drawnList = list.slice(0, Math.max(LIST_SIZE, bi + 1));
   if (!list.length) {
     route.textContent = `${station(ROUTE[dir].from)} → ${to}`;
     hero.innerHTML = "";
@@ -302,8 +354,8 @@ function renderTimes(dir) {
     return;
   }
 
-  const bi = bestOf(list);
   const best = list[bi];
+  const riding = isRide(dir, best);
   route.textContent = `${station(ROUTE[dir].from)} → ${to} · ${T()[best.kind]}`;
 
   const sub = [];
@@ -316,10 +368,12 @@ function renderTimes(dir) {
   hero.innerHTML =
     (list[0].tomorrow ? `<p class="over">${esc(T().over)}</p>` : "")
     + `<div class="hero-head"><span>${walk[dir] ? T().leave : T().depart}</span>${leaveBy}</div>`
-    + `<div class="count">${countText(best.leaveAt - date.getTime())}</div>`
+    + `<div class="count" id="count"></div>`
     + `<div class="target">${typeTag(best.type)}<b class="t">${esc(T().dep(clockText(best.dep)))}</b>`
     + `<span class="t"><span class="arrow">→</span>${esc(T().arr(clockText(best.arr), to))}</span></div>`
-    + (sub.length ? `<div class="hero-sub">${sub.map(esc).join(" · ")}</div>` : "");
+    + (sub.length ? `<div class="hero-sub">${sub.map(esc).join(" · ")}</div>` : "")
+    + `<button class="ride-btn${riding ? " on" : ""}" type="button" data-ride="${best.depAt}">`
+    + `${esc(riding ? T().rideOpen : T().rideBtn)}</button>`;
 
   document.getElementById("trains").innerHTML = list.slice(0, LIST_SIZE).map((x, i) => {
     const tags = [];
@@ -327,10 +381,10 @@ function renderTimes(dir) {
     if (x.last) tags.push(`<span class="tag">${esc(T().last)}</span>`);
     const dest = dir === "down" ? `<span class="dest">${esc(T().bound(destName(x.dest)))}</span>` : "";
     return `<li class="${i === bi ? "best" : ""}">`
-      + `<span class="dep">${clockText(x.dep)}</span>`
+      + `<span class="when"><b class="dep">${clockText(x.dep)}</b><span class="left"></span></span>`
       + typeTag(x.type)
       + `<span class="mid"><span class="arr">→ ${esc(T().arrShort(clockText(x.arr)))}</span>${dest}${tags.join("")}</span>`
-      + `<span class="left">${esc(leftText(x.leaveAt - date.getTime()))}</span>`
+      + `<button class="ride-row" type="button" data-ride="${x.depAt}" aria-pressed="${isRide(dir, x)}">${esc(T().rideShort)}</button>`
       + `</li>`;
   }).join("");
 }
@@ -363,15 +417,35 @@ document.getElementById("walk").addEventListener("click", (e) => {
 
 document.getElementById("lang").addEventListener("click", () => {
   lang = lang === "ja" ? "ko" : "ja";
-  try { localStorage.setItem(LANG_KEY, lang); } catch (e) {}
-  // URL の ?lang= は外しておく（残っていると次に開いたとき選んだ言語より優先されるため）
-  const params = new URLSearchParams(location.search);
-  params.delete("lang");
-  const q = params.toString();
-  history.replaceState(null, "", (q ? "?" + q : location.pathname) + location.hash);
+  saveLang(lang);
   render();
 });
 
+// 「これに乗る」「乗る」で選ぶ。帯で開き、「時刻表」で閉じ、「やめる」で消す
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-ride], [data-open], [data-close], [data-unride]");
+  if (!btn) return;
+  if ("ride" in btn.dataset) {
+    const x = drawnList.find((y) => y.depAt === Number(btn.dataset.ride));
+    if (!x) return;
+    ride = {
+      dir: drawnDir, depAt: x.depAt, day: x.day, dep: x.dep, arr: x.arr,
+      type: x.type, dest: x.dest, last: x.last, open: true,
+    };
+  } else if ("unride" in btn.dataset) {
+    ride = null;
+  } else if (ride) {
+    ride.open = "open" in btn.dataset;
+    // 時刻表に戻ったら、乗る電車の向きを出しておく
+    if (!ride.open && ride.dir !== currentDir()) manualDir = ride.dir;
+  }
+  saveRide();
+  shownDir = currentDir();
+  render();
+});
+
+saveCity("osaka");
+let ride = loadRide();
 render();
 
 // 見ている間だけ1秒ごとに数字を進める。時間帯で向きが変わったときは全体を描き直す
@@ -399,12 +473,3 @@ document.addEventListener("visibilitychange", () => {
   shownDir = currentDir();
   render();
 });
-
-// iOS Safari は viewport の指定を無視して拡大するので、ジェスチャー自体を止める
-for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
-  document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
-}
-
-if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("sw.js").catch(() => {});
-}

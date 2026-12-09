@@ -7,6 +7,7 @@
   --line: #dde1dc;
   --accent: #2f7d5b;
   --accent-soft: #e2efe8;
+  --rain: #2a64c9;
   --tint: 13%;
 }
 
@@ -20,6 +21,7 @@
     --line: #2d3236;
     --accent: #5bb38a;
     --accent-soft: #23362d;
+    --rain: #7aa7f0;
     --tint: 22%;
   }
 }
@@ -32,6 +34,7 @@
   --line: #2d3236;
   --accent: #5bb38a;
   --accent-soft: #23362d;
+  --rain: #7aa7f0;
   --tint: 22%;
 }
 
@@ -51,6 +54,9 @@ body {
   font-size: 15px;
   line-height: 1.4;
   -webkit-text-size-adjust: 100%;
+}
+html:lang(ko) body {
+  font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Hiragino Sans", sans-serif;
 }
 
 .top {
@@ -125,7 +131,7 @@ main {
 .now-row {
   appearance: none;
   display: grid;
-  grid-template-columns: 52px 1fr;
+  grid-template-columns: minmax(52px, max-content) 1fr;
   align-items: center;
   gap: 10px;
   width: 100%;
@@ -141,7 +147,7 @@ main {
 }
 .now-row.in { background: color-mix(in srgb, var(--c) var(--tint), var(--surface)); }
 .now-row.active { box-shadow: 0 0 0 1.5px var(--text) inset; }
-.now-row .who { font-weight: 700; font-size: 14px; }
+.now-row .who { font-weight: 700; font-size: 14px; white-space: nowrap; }
 .now-row .what { display: grid; gap: 2px; min-width: 0; }
 .now-row .main { font-weight: 600; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .now-row .sub { color: var(--sub); font-size: 12.5px; }
@@ -154,7 +160,42 @@ main {
   color: #fff;
 }
 
-.meta { margin: 0 0 12px; color: var(--sub); font-size: 13px; }
+/* 天気と傘 */
+.now-row .wx { color: var(--sub); font-size: 12.5px; }
+.umbrella {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  padding: 1px 8px 1px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--rain) 14%, var(--surface));
+  color: var(--rain);
+  font-size: 12px;
+  font-weight: 700;
+}
+.umbrella .when { font-weight: 500; margin-left: 2px; }
+
+.meta-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px; }
+.meta { margin: 0; min-width: 0; color: var(--sub); font-size: 13px; }
+
+/* 日本語 / 韓国語 の切り替え */
+.lang {
+  appearance: none;
+  flex: none;
+  padding: 3px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sub);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.source { margin: 24px 0 0; color: var(--sub); font-size: 12px; }
 
 /* 時間割グリッド */
 .grid {

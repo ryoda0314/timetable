@@ -18,10 +18,17 @@
 <body>
   <header class="top">
     <h1 id="title">電車</h1>
-    <a class="nav-link" id="back" href="./">時間割</a>
+    <div class="top-right">
+      <nav class="tabs city" id="city">
+        <a href="train.html" data-city="osaka" aria-current="page">大阪</a>
+        <a href="tokyo.html" data-city="tokyo">東京</a>
+      </nav>
+      <a class="nav-link" id="back" href="./">時間割</a>
+    </div>
   </header>
 
   <main>
+    <button class="ride-bar" id="ride-bar" type="button" data-open hidden></button>
     <nav class="tabs dirs" role="tablist" id="dirs"></nav>
     <p class="route" id="route"></p>
 
@@ -40,6 +47,10 @@
     </footer>
   </main>
 
+  <!-- 「これに乗る」で開く、乗る電車だけの画面 -->
+  <section class="ride" id="ride" role="dialog" aria-modal="true" aria-labelledby="ride-label" hidden></section>
+
+  <script src="rail.js"></script>
   <script src="train-data.js"></script>
   <script src="train.js"></script>
 </body>

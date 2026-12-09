@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>電車</title>
+  <meta name="theme-color" content="#f6f7f5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#16181a" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="時間割">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="train.css">
+</head>
+<body>
+  <header class="top">
+    <h1 id="title">電車</h1>
+    <div class="top-right">
+      <nav class="tabs city" id="city">
+        <a href="train.html" data-city="osaka">大阪</a>
+        <a href="tokyo.html" data-city="tokyo" aria-current="page">東京</a>
+      </nav>
+      <a class="nav-link" id="back" href="./">時間割</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="route-card" id="picker"></div>
+
+    <section class="hero" id="hero" aria-live="polite"></section>
+
+    <div class="walk" id="walk"></div>
+
+    <h2 id="list-title">このあとの候補</h2>
+    <ol class="trains options" id="trains"></ol>
+
+    <details class="xfer-set" id="xfer"></details>
+
+    <footer class="foot">
+      <p id="note"></p>
+      <p><span id="railinfo-label"></span><a id="railinfo-tokyu" href="https://www.tokyu.co.jp/unten2/unten.html" target="_blank" rel="noopener"></a> · <a id="railinfo-jr" href="https://traininfo.jreast.co.jp/train_info/kanto.aspx" target="_blank" rel="noopener"></a></p>
+      <p id="source"></p>
+      <button class="lang" id="lang" type="button"></button>
+    </footer>
+  </main>
+
+  <dialog class="sheet" id="sheet" aria-labelledby="sheet-title"></dialog>
+
+  <script src="rail.js"></script>
+  <script src="tokyo-data.js"></script>
+  <script src="tokyo.js"></script>
+</body>
+</html>

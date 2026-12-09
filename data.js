@@ -2,13 +2,16 @@
 // 東京科学大は 100分=1コマ で数える（公式の 1-2限 → from: 1, 5-8限 → from: 3, to: 4）
 // status: "tentative" = 迷い中, "either" = どちらか一方
 // ko: 韓国語表示のときに使う名前（ないものは日本語のまま出す）
+// weather: 天気をとる地域（気象庁の府県予報のコード）。city はその表示名
 const PEOPLE = [
   {
     id: "osaka",
     label: "阪大",
     school: "大阪大学 人間科学部",
     term: "2026年度 秋学期",
-    ko: { label: "오사카대", school: "오사카대학 인간과학부", term: "2026학년도 가을학기" },
+    city: "大阪",
+    weather: { office: "270000", area: "270000" }, // 大阪府
+    ko: { label: "오사카대", school: "오사카대학 인간과학부", term: "2026학년도 가을학기", city: "오사카" },
     periods: [
       { no: 1, start: "8:50", end: "10:20" },
       { no: 2, start: "10:30", end: "12:00" },
@@ -34,7 +37,9 @@ const PEOPLE = [
     label: "東工大",
     school: "東京科学大学 大岡山",
     term: "2026年度 4Q",
-    ko: { label: "도쿄공대", school: "도쿄과학대학 오오카야마", term: "2026학년도 4Q" },
+    city: "東京",
+    weather: { office: "130000", area: "130010" }, // 東京都の東京地方
+    ko: { label: "도쿄공대", school: "도쿄과학대학 오오카야마", term: "2026학년도 4Q", city: "도쿄" },
     periods: [
       { no: 1, start: "8:50", end: "10:30" },
       { no: 2, start: "10:45", end: "12:25" },
