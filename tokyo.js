@@ -1,10 +1,7 @@
-// 東京の電車。出発駅と到着駅を選ぶと、いちばん早く着く乗り方を探して、家や学校を出るまでをカウントダウンする。
+// 東京の電車。出発駅と到着駅を選ぶと、いちばん早く着く乗り方を探して、発車までをカウントダウンする。
 // 時刻表は tokyo-data.js（tools/update_tokyo.py が作る）、共通の処理は rail.js
 const ROUTE_KEY = "timetable.tokyo.route"; // 最後に選んだ出発駅と到着駅
-const WALK_KEY = "timetable.tokyo.walk";   // 出発駅ごとの、駅まで歩く時間
 const XFER_KEY = "timetable.tokyo.xfer";   // 駅ごとの、乗り換えにかける時間
-const DEFAULT_WALK = 5;
-const MAX_WALK = 60;
 const MAX_XFER = 15;
 const LIST_SIZE = 5;
 
@@ -88,17 +85,13 @@ const TEXT = {
     close: "閉じる",
     weekday: "平日ダイヤ",
     holiday: "土休日ダイヤ",
-    leave: "出発まで",
     depart: "発車まで",
-    leaveBy: (t) => `${t}に出れば間に合う`,
     dep: (t) => `${t}発`,
     arr: (t, s) => `${t} ${s}着`,
     arrShort: (t) => `${t}着`,
     bound: (d) => `${d}行き`,
     ride: (n, x) => (x ? `${n}分・乗り換え${x}回` : `${n}分・乗り換えなし`),
     xfer: (s, n) => `${s}で乗り換え（${n}分）`,
-    walkTo: (s) => `${s}駅まで`,
-    walk: (n) => (n ? `徒歩${n}分` : "駅にいる"),
     less: "1分減らす",
     more: "1分増やす",
     list: "このあとの候補",
@@ -129,17 +122,13 @@ const TEXT = {
     close: "닫기",
     weekday: "평일 시간표",
     holiday: "주말·공휴일 시간표",
-    leave: "출발까지",
     depart: "발차까지",
-    leaveBy: (t) => `${t}까지 나서면 탈 수 있어요`,
     dep: (t) => `${t} 발`,
     arr: (t, s) => `${t} ${s} 도착`,
     arrShort: (t) => `${t} 도착`,
     bound: (d) => `${d}행`,
     ride: (n, x) => (x ? `${n}분 · 환승 ${x}회` : `${n}분 · 환승 없음`),
     xfer: (s, n) => `${s}에서 환승 (${n}분)`,
-    walkTo: (s) => `${s}역까지`,
-    walk: (n) => (n ? `도보 ${n}분` : "역에 있음"),
     less: "1분 줄이기",
     more: "1분 늘리기",
     list: "다음 후보",
@@ -197,9 +186,7 @@ let route = (() => {
   const ok = (i) => PICKABLE.includes(i);
   return ok(r.from) && ok(r.to) && r.from !== r.to ? { from: r.from, to: r.to } : { ...DEFAULT_ROUTE };
 })();
-const walkBy = loadJSON(WALK_KEY, {});
 const xferBy = loadJSON(XFER_KEY, {});
-const walkOf = (st) => (Number.isInteger(walkBy[st]) ? walkBy[st] : DEFAULT_WALK);
 function xferBase(st) {
   if (Number.isInteger(xferBy[st])) return xferBy[st];
   return st in XFER_DEFAULT ? XFER_DEFAULT[st] : XFER_OTHER;
@@ -341,12 +328,11 @@ function options(net, origin, dest, start, count) {
 let cache = { key: "", list: [], base: null };
 function search(date) {
   const base = serviceDay(date);
-  const walk = walkOf(route.from);
   const nowMin = Math.floor((date.getTime() - base.getTime()) / 60000);
-  const key = [base.getTime(), nowMin, route.from, route.to, walk, JSON.stringify(xferBy)].join("/");
+  const key = [base.getTime(), nowMin, route.from, route.to, JSON.stringify(xferBy)].join("/");
   if (cache.key !== key) {
-    // 秒が残っている分は間に合わないかもしれないので、次の分から
-    const start = nowMin + 1 + walk;
+    // 今の分に出る電車はもう出ているかもしれないので、次の分から
+    const start = nowMin + 1;
     cache = { key, base, list: options(networkFor(base), route.from, route.to, start, LIST_SIZE) };
   }
   return cache;
@@ -422,23 +408,12 @@ function openSheet(which) {
   document.getElementById("sheet").showModal();
 }
 
-function renderWalk() {
-  const n = walkOf(route.from);
-  document.getElementById("walk").innerHTML =
-    `<span class="walk-to">${esc(T().walkTo(stName(route.from)))}</span>`
-    + `<span class="stepper">`
-    + `<button type="button" data-walk="-1" aria-label="${esc(T().less)}"${n <= 0 ? " disabled" : ""}>−</button>`
-    + `<span class="walk-val">${esc(T().walk(n))}</span>`
-    + `<button type="button" data-walk="1" aria-label="${esc(T().more)}"${n >= MAX_WALK ? " disabled" : ""}>+</button>`
-    + `</span>`;
-}
-
 function renderXfer() {
   const rows = Object.keys(XFER_DEFAULT).map(Number).map((st) => {
     const n = xferBase(st);
     return `<li><span>${esc(stName(st))}</span><span class="stepper">`
       + `<button type="button" data-xfer="${st}" data-step="-1" aria-label="${esc(T().less)}"${n <= 0 ? " disabled" : ""}>−</button>`
-      + `<span class="walk-val">${esc(T().min(n))}</span>`
+      + `<span class="step-val">${esc(T().min(n))}</span>`
       + `<button type="button" data-xfer="${st}" data-step="1" aria-label="${esc(T().more)}"${n >= MAX_XFER ? " disabled" : ""}>+</button>`
       + `</span></li>`;
   }).join("");
@@ -469,22 +444,21 @@ let shownSig = "";
 function renderTimes() {
   const date = now();
   const { list, base } = search(date);
-  const walk = walkOf(route.from);
   const kind = dayKind(base);
-  const sig = [lang, kind, walk, openRow, route.from, route.to,
+  const sig = [lang, kind, openRow, route.from, route.to,
     list.map((j) => j.legs.map((l) => `${l.line}${l.dep}-${l.arr}`).join(",")).join(";")].join("/");
   if (sig !== shownSig) {
     shownSig = sig;
-    drawTimes(list, base, kind, walk);
+    drawTimes(list, base, kind);
   }
   if (!list.length) return;
-  document.getElementById("count").textContent = countText(atTime(base, list[0].dep - walk) - date.getTime());
+  document.getElementById("count").textContent = countText(atTime(base, list[0].dep) - date.getTime());
   document.querySelectorAll("#trains .left").forEach((el, i) => {
-    el.textContent = leftText(atTime(base, list[i].dep - walk) - date.getTime());
+    el.textContent = leftText(atTime(base, list[i].dep) - date.getTime());
   });
 }
 
-function drawTimes(list, base, kind, walk) {
+function drawTimes(list, base, kind) {
   const hero = document.getElementById("hero");
   document.getElementById("list-title").hidden = !list.length;
   if (!list.length) {
@@ -494,11 +468,9 @@ function drawTimes(list, base, kind, walk) {
   }
 
   const best = list[0];
-  const leaveAt = atTime(base, best.dep - walk);
-  const leaveBy = walk ? `<span class="leave-by">${esc(T().leaveBy(dateText(new Date(leaveAt))))}</span>` : "";
   hero.innerHTML =
     (best.legs[0].day > 0 ? `<p class="over">${esc(T().over)}</p>` : "")
-    + `<div class="hero-head"><span>${walk ? T().leave : T().depart}</span>${leaveBy}</div>`
+    + `<div class="hero-head"><span>${esc(T().depart)}</span></div>`
     + `<div class="count" id="count"></div>`
     + `<div class="target"><b class="t">${esc(T().dep(clock(best.dep)))}</b>`
     + `<span class="t"><span class="arrow">→</span>${esc(T().arr(clock(best.arr), stName(route.to)))}</span></div>`
@@ -530,7 +502,6 @@ function drawTimes(list, base, kind, walk) {
 function render() {
   renderStatic();
   renderPicker();
-  renderWalk();
   renderXfer();
   renderTimes();
 }
@@ -540,7 +511,6 @@ function setRoute(next) {
   openRow = -1;
   saveJSON(ROUTE_KEY, route);
   renderPicker();
-  renderWalk();
   renderTimes();
 }
 
@@ -567,15 +537,6 @@ sheet.addEventListener("click", (e) => {
   if (next[other] === st) next[other] = route[which];
   setRoute(next);
   sheet.close();
-});
-
-document.getElementById("walk").addEventListener("click", (e) => {
-  const btn = e.target.closest("button[data-walk]");
-  if (!btn) return;
-  walkBy[route.from] = Math.min(MAX_WALK, Math.max(0, walkOf(route.from) + Number(btn.dataset.walk)));
-  saveJSON(WALK_KEY, walkBy);
-  renderWalk();
-  renderTimes();
 });
 
 document.getElementById("xfer").addEventListener("click", (e) => {

@@ -25,7 +25,6 @@ html:lang(ko) body { word-break: keep-all; } /* 韓国語は分かち書きの�
   font-size: 13px;
   font-weight: 600;
 }
-.leave-by { font-weight: 500; }
 .count {
   margin: 2px 0 8px;
   font-size: 64px;
@@ -55,20 +54,7 @@ html:lang(ko) body { word-break: keep-all; } /* 韓国語は分かち書きの�
 .type.exp { --tc: #e07b14; }
 .type.ltd { --tc: #d9483b; }
 
-/* 駅まで歩く時間 */
-.walk {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin: 10px 0 0;
-  padding: 8px 8px 8px 14px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  font-size: 14px;
-}
-.walk-to { color: var(--sub); min-width: 0; }
+/* − 数 + のボタン（東京の乗り換え時間の設定） */
 .stepper { display: flex; align-items: center; gap: 4px; flex: none; }
 .stepper button {
   appearance: none;
@@ -84,7 +70,7 @@ html:lang(ko) body { word-break: keep-all; } /* 韓国語は分かち書きの�
   cursor: pointer;
 }
 .stepper button:disabled { opacity: .35; cursor: default; }
-.walk-val { min-width: 76px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.step-val { min-width: 76px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* このあとの電車 */
 /* 行ごとの列を subgrid でそろえる（種別の列はそのとき並んでいる中でいちばん長いものに合わせる） */
@@ -233,7 +219,6 @@ body.ride-open { overflow: hidden; }
   font-variant-numeric: tabular-nums;
 }
 .ride-count.done { font-size: 30px; line-height: 2.4; }
-.ride-sub { margin: 0; min-height: 1.4em; font-size: 15px; font-weight: 600; }
 .ride-arr { margin: 20px 0 0; color: var(--sub); font-size: 15px; font-variant-numeric: tabular-nums; }
 .ride-arr .arrow { margin: 0 6px 0 0; }
 .ride-cancel {

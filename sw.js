@@ -1,5 +1,5 @@
 // データを更新したら VERSION を上げる
-const VERSION = "v16";
+const VERSION = "v17";
 const FILES = [
   "./", "index.html", "style.css", "app.js", "data.js", "weather.js",
   "rail.js", "train.html", "train.css", "train.js", "train-data.js",

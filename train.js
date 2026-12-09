@@ -1,10 +1,7 @@
 // 石橋阪大前 <-> 大阪梅田 の次の電車までをカウントダウンする。時刻表は train-data.js、共通の処理は rail.js
-const WALK_KEY = "timetable.walk";
 const RIDE_KEY = "timetable.osaka.ride"; // 「これに乗る」で選んだ電車
 const SWITCH_AT = 22 * 60; // 22時から翌朝4時までは「石橋へ」、それ以外は「梅田へ」を最初に出す
 const RESET_AFTER = 30 * 60 * 1000; // 手で向きを選んでも、これより長く閉じていたら時間帯の自動に戻す
-const DEFAULT_WALK = 10;
-const MAX_WALK = 60;
 const LIST_SIZE = 6;
 const SOON = 2 * 60 * 1000;     // 残りがこれ以下になったら数字を赤く点滅させる
 const RIDE_KEEP = 60 * 1000;    // 選んだ電車は、発車してからこれだけたったら消す
@@ -32,18 +29,12 @@ const TEXT = {
     dirs: { up: "梅田へ", down: "石橋へ" },
     weekday: "平日ダイヤ",
     holiday: "土休日ダイヤ",
-    leave: "出発まで",
     depart: "発車まで",
-    leaveBy: (t) => `${t}に出れば間に合う`,
     dep: (t) => `${t}発`,
     arr: (t, s) => `${t} ${s}着`,
     arrShort: (t) => `${t}着`,
     bound: (d) => `${d}行き`,
     beats: (t, type) => `${t}発の${type}より先に着く`,
-    walkTo: (s) => `${s}駅まで`,
-    walk: (n) => (n ? `徒歩${n}分` : "駅にいる"),
-    less: "1分減らす",
-    more: "1分増やす",
     list: "このあとの電車",
     faster: "先に着く",
     last: "終電",
@@ -70,18 +61,12 @@ const TEXT = {
     dirs: { up: "우메다행", down: "이시바시행" },
     weekday: "평일 시간표",
     holiday: "주말·공휴일 시간표",
-    leave: "출발까지",
     depart: "발차까지",
-    leaveBy: (t) => `${t}까지 나서면 탈 수 있어요`,
     dep: (t) => `${t} 발`,
     arr: (t, s) => `${t} ${s} 도착`,
     arrShort: (t) => `${t} 도착`,
     bound: (d) => `${d}행`,
     beats: (t, type) => `${t} 발 ${type}보다 먼저 도착`,
-    walkTo: (s) => `${s}역까지`,
-    walk: (n) => (n ? `도보 ${n}분` : "역에 있음"),
-    less: "1분 줄이기",
-    more: "1분 늘리기",
     list: "다음 전철",
     faster: "먼저 도착",
     last: "막차",
@@ -124,19 +109,6 @@ function autoDir(d) {
   return m >= SWITCH_AT || m < DAY_START ? "down" : "up";
 }
 
-// ---- 歩く時間（向きごとに覚えておく） ----
-function loadWalk() {
-  const walk = { up: DEFAULT_WALK, down: DEFAULT_WALK };
-  try {
-    const saved = JSON.parse(localStorage.getItem(WALK_KEY) || "{}");
-    for (const k of Object.keys(walk)) if (Number.isInteger(saved[k])) walk[k] = saved[k];
-  } catch (e) {}
-  return walk;
-}
-function saveWalk() {
-  try { localStorage.setItem(WALK_KEY, JSON.stringify(walk)); } catch (e) {}
-}
-
 // ---- 「これに乗る」で選んだ電車。画面を閉じても残り、発車1分後に消える ----
 function loadRide() {
   try {
@@ -160,17 +132,8 @@ function liveRide(t) {
 }
 const isRide = (dir, x) => !!ride && ride.dir === dir && ride.depAt === x.depAt;
 
-// 乗る電車の残り時間。家を出るまでは「出発まで」、出る時刻を過ぎたら「発車まで」
-function rideCount(r, t) {
-  const leaveAt = r.depAt - walk[r.dir] * 60 * 1000;
-  if (walk[r.dir] && t < leaveAt) {
-    return { head: T().leave, ms: leaveAt - t, sub: T().leaveBy(dateText(new Date(leaveAt))) };
-  }
-  return { head: T().depart, ms: r.depAt - t, sub: "" };
-}
-
-// 今から出て間に合う電車を、今日と明日のダイヤから順に並べる
-function upcoming(dir, date, walkMin) {
+// まだ出ていない電車を、今日と明日のダイヤから順に並べる
+function upcoming(dir, date) {
   const base = serviceDay(date);
   const out = [];
   for (let k = 0; k < 2; k++) {
@@ -179,10 +142,9 @@ function upcoming(dir, date, walkMin) {
     const list = TRAINS[dir][kind];
     list.forEach(([dep, arr, type, dest], i) => {
       const depAt = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, toMin(dep)).getTime();
-      const leaveAt = depAt - walkMin * 60 * 1000;
-      if (leaveAt <= date.getTime()) return;
+      if (depAt <= date.getTime()) return;
       out.push({
-        dep, arr, type, dest, kind, depAt, leaveAt, day: day.getTime(),
+        dep, arr, type, dest, kind, depAt, day: day.getTime(),
         arrAt: new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, toMin(arr)).getTime(),
         tomorrow: k > 0, first: i === 0, last: i === list.length - 1,
       });
@@ -217,7 +179,6 @@ function typeTag(type) {
 }
 
 // ---- 描画 ----
-let walk = loadWalk();
 // 手で選んだ向き。確認用に URL の #up / #down でも選べる
 let manualDir = location.hash.slice(1) in ROUTE ? location.hash.slice(1) : null;
 let hiddenAt = 0;
@@ -245,17 +206,6 @@ function renderDirs(dir) {
   ).join("");
 }
 
-function renderWalk(dir) {
-  const n = walk[dir];
-  document.getElementById("walk").innerHTML =
-    `<span class="walk-to">${esc(T().walkTo(station(ROUTE[dir].from)))}</span>`
-    + `<span class="stepper">`
-    + `<button type="button" data-step="-1" aria-label="${esc(T().less)}"${n <= 0 ? " disabled" : ""}>−</button>`
-    + `<span class="walk-val">${esc(T().walk(n))}</span>`
-    + `<button type="button" data-step="1" aria-label="${esc(T().more)}"${n >= MAX_WALK ? " disabled" : ""}>+</button>`
-    + `</span>`;
-}
-
 // 1秒ごとに呼ぶ。並びが変わったときだけ組み直し、ふだんは残り時間の数字だけ書き換える
 // （毎秒組み直すと、押した瞬間にボタンが入れ替わって押せないことがある）
 let drawnSig = "";
@@ -265,10 +215,10 @@ let drawnDir = null;
 function renderTimes(dir) {
   const date = now();
   const t = date.getTime();
-  const list = upcoming(dir, date, walk[dir]);
+  const list = upcoming(dir, date);
   const bi = list.length ? bestOf(list) : -1;
   const r = liveRide(t);
-  const sig = [lang, dir, walk[dir], serviceDay(date).getTime(), bi,
+  const sig = [lang, dir, serviceDay(date).getTime(), bi,
     list.slice(0, LIST_SIZE).map((x) => x.depAt).join(","),
     r ? `${r.dir}:${r.depAt}:${r.open}` : ""].join("/");
   if (sig !== drawnSig) {
@@ -282,27 +232,26 @@ function renderTimes(dir) {
 function tickTimes(list, bi, r, t) {
   const count = document.getElementById("count");
   if (count && list.length) {
-    const ms = list[bi].leaveAt - t;
+    const ms = list[bi].depAt - t;
     count.textContent = countText(ms);
     count.classList.toggle("soon", ms <= SOON);
   }
   document.querySelectorAll("#trains .left").forEach((el, i) => {
-    el.textContent = leftText(list[i].leaveAt - t);
+    el.textContent = leftText(list[i].depAt - t);
   });
   if (!r) return;
-  const c = rideCount(r, t);
-  const text = c.ms > 0 ? countText(c.ms) : T().departing;
+  const ms = r.depAt - t;
+  const text = ms > 0 ? countText(ms) : T().departing;
   if (r.open) {
-    document.getElementById("ride-head").textContent = c.ms > 0 ? c.head : "";
-    document.getElementById("ride-sub").textContent = c.sub;
+    document.getElementById("ride-head").textContent = ms > 0 ? T().depart : "";
     const el = document.getElementById("ride-count");
     el.textContent = text;
-    el.classList.toggle("soon", c.ms > 0 && c.ms <= SOON);
-    el.classList.toggle("done", c.ms <= 0);
+    el.classList.toggle("soon", ms > 0 && ms <= SOON);
+    el.classList.toggle("done", ms <= 0);
   } else {
     const el = document.getElementById("rb-left");
-    el.textContent = c.ms > 0 ? `${c.head} ${text}` : text;
-    el.classList.toggle("soon", c.ms <= SOON);
+    el.textContent = ms > 0 ? `${T().depart} ${text}` : text;
+    el.classList.toggle("soon", ms <= SOON);
   }
 }
 
@@ -335,7 +284,6 @@ function drawRide(r, date) {
     + `<p class="ride-train">${typeTag(r.type)}${notes.map((s) => `<span>${esc(s)}</span>`).join("")}</p>`
     + `<p class="ride-head" id="ride-head"></p>`
     + `<div class="ride-count" id="ride-count"></div>`
-    + `<p class="ride-sub" id="ride-sub"></p>`
     + `<p class="ride-arr"><span class="arrow">→</span>${esc(T().arr(clockText(r.arr), to))}</p>`
     + `</div>`
     + `<button class="ride-cancel" type="button" data-unride>${esc(T().unride)}</button>`;
@@ -363,11 +311,10 @@ function drawTimes(dir, list, bi) {
   if (best.last) sub.push(T().last);
   if (best.tomorrow && best.first) sub.push(T().first);
   if (bi > 0) sub.push(T().beats(clockText(list[0].dep), typeName(list[0].type)));
-  const leaveBy = walk[dir] ? `<span class="leave-by">${esc(T().leaveBy(dateText(new Date(best.leaveAt))))}</span>` : "";
 
   hero.innerHTML =
     (list[0].tomorrow ? `<p class="over">${esc(T().over)}</p>` : "")
-    + `<div class="hero-head"><span>${walk[dir] ? T().leave : T().depart}</span>${leaveBy}</div>`
+    + `<div class="hero-head"><span>${esc(T().depart)}</span></div>`
     + `<div class="count" id="count"></div>`
     + `<div class="target">${typeTag(best.type)}<b class="t">${esc(T().dep(clockText(best.dep)))}</b>`
     + `<span class="t"><span class="arrow">→</span>${esc(T().arr(clockText(best.arr), to))}</span></div>`
@@ -393,7 +340,6 @@ function render() {
   const dir = currentDir();
   renderStatic();
   renderDirs(dir);
-  renderWalk(dir);
   renderTimes(dir);
 }
 
@@ -403,16 +349,6 @@ document.getElementById("dirs").addEventListener("click", (e) => {
   manualDir = btn.dataset.dir;
   shownDir = manualDir;
   render();
-});
-
-document.getElementById("walk").addEventListener("click", (e) => {
-  const btn = e.target.closest("button[data-step]");
-  if (!btn) return;
-  const dir = currentDir();
-  walk[dir] = Math.min(MAX_WALK, Math.max(0, walk[dir] + Number(btn.dataset.step)));
-  saveWalk();
-  renderWalk(dir);
-  renderTimes(dir);
 });
 
 document.getElementById("lang").addEventListener("click", () => {
